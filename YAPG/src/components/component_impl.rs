@@ -42,4 +42,10 @@ pub trait ComponentImpl: DowncastSync{
     fn cleanup(&self, _storage: &mut PlanetPropertyRegistry) -> Result<(), ComponentError> { Ok(()) }
 }
 
+impl std::fmt::Debug for dyn ComponentImpl{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_fmt(format_args!("ComponentImpl {}", self.name()))
+    }
+}
+
 impl_downcast!(sync ComponentImpl);

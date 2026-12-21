@@ -1,0 +1,653 @@
+[gd_scene format=3 uid="uid://dbyjrlu3lay3t"]
+
+[sub_resource type="GDScript" id="GDScript_t8jc7"]
+script/source = "@tool
+extends EditorDock
+
+
+signal reload;
+signal new_selection(instance: PipelineInstance, old: PipelineInstance)
+
+var selected: PipelineInstance
+
+func _ready() -> void:
+	EditorInterface.get_selection().selection_changed.connect(_on_selection_changed)
+	_on_selection_changed()
+
+func _on_reload_pressed() -> void:
+	reload.emit()
+
+func _on_close_pressed() -> void:
+	close()
+
+func _on_selection_changed() -> void:
+	var nodes := EditorInterface.get_selection().get_top_selected_nodes()
+	if nodes.size() != 1:
+		return
+
+	var instance := nodes[0] as PipelineInstance
+	if instance == null:
+		return
+
+	if instance != selected:
+		set_selected(instance)
+	make_visible()
+
+func _selection_removed() -> void:
+	set_selected(null)
+
+func set_selected(node: PipelineInstance) -> void:
+	if is_instance_valid(selected):
+		selected.tree_exiting.disconnect(_selection_removed)
+	
+	var old = selected
+	selected = node
+
+	if selected:
+		selected.tree_exiting.connect(_selection_removed)
+
+	new_selection.emit(selected, old)
+"
+
+[sub_resource type="GDScript" id="GDScript_8acki"]
+script/source = "@tool
+extends PopupMenu
+
+
+@onready var graph := %GraphEdit
+var popupid_to_nodeid: Dictionary = {}
+
+func clear_items():
+	for index in range(0, self.item_count):
+		self.remove_item(index)
+
+func _ready() -> void:
+	clear_items()
+	
+	var submenus = {}
+	var currentid = 0
+	
+	for group in YAPGServer.list_available_node_groups():
+		var child_menu = PopupMenu.new()
+		child_menu.name = group
+		child_menu.allow_search = true
+		child_menu.id_pressed.connect(_on_id_pressed)
+		
+		self.add_submenu_node_item(group, child_menu)
+		submenus[group] = child_menu
+	
+	for node in YAPGServer.list_available_nodes():
+		var submenu:PopupMenu = null
+		
+		if node.group.is_empty():
+			submenu = self
+		else:
+			submenu = submenus[node.group]
+		
+		submenu.add_item(node.name, currentid)
+		popupid_to_nodeid[currentid] = node.id
+		currentid += 1
+
+func _on_id_pressed(id: int) -> void:
+	var position:Vector2 = graph.to_graph_position(graph.get_local_mouse_position())
+	graph.add_node(popupid_to_nodeid[id], position, false)
+"
+
+[sub_resource type="GDScript" id="GDScript_rhd1n"]
+script/source = "@tool
+extends GraphEdit
+
+var types : Dictionary = {}
+var ADD_NODE_ACTION = \"YAPG_Pipeline_add_node\"
+
+var nodes: Array[GraphNode] = []
+var _current: PipelineInstance
+
+func list_types():
+	var i=0
+	for node in YAPGServer.list_available_nodes():
+		for input in node.inputs:
+			if not types.has(input.type_name):
+				types.set(input.type_name, i)
+				i+=1
+		
+		for output in node.outputs:
+			if not types.has(output.type_name):
+				types.set(output.type_name, i)
+				i+=1
+
+func _ready() -> void:
+	list_types()
+	
+	if not InputMap.has_action(ADD_NODE_ACTION):
+		InputMap.add_action(ADD_NODE_ACTION)
+		var event = InputEventKey.new()
+		event.keycode = KEY_A
+		InputMap.action_add_event(ADD_NODE_ACTION, event)
+	
+	connection_request.connect(_on_connection_request)
+	disconnection_request.connect(_on_disconnection_request)
+	delete_nodes_request.connect(_on_delete_nodes_request)
+	end_node_move.connect(_autosave)
+
+
+func _on_connection_request(from_node: StringName, from_port: int, to_node: StringName, to_port: int) -> void:
+	if is_node_connected(from_node, from_port, to_node, to_port):
+		return
+	var undo_redo = EditorInterface.get_editor_undo_redo()
+	undo_redo.create_action(\"Connect nodes\")
+	undo_redo.add_do_method(self, \"_do_connect\", from_node, from_port, to_node, to_port)
+	undo_redo.add_undo_method(self, \"_do_disconnect\", from_node, from_port, to_node, to_port)
+	undo_redo.commit_action()
+
+func _on_disconnection_request(from_node: StringName, from_port: int, to_node: StringName, to_port: int) -> void:
+	var undo_redo = EditorInterface.get_editor_undo_redo()
+	undo_redo.create_action(\"Disconnect nodes\")
+	undo_redo.add_do_method(self, \"_do_disconnect\", from_node, from_port, to_node, to_port)
+	undo_redo.add_undo_method(self, \"_do_connect\", from_node, from_port, to_node, to_port)
+	undo_redo.commit_action()
+
+func _do_connect(from_node: StringName, from_port: int, to_node: StringName, to_port: int) -> void:
+	connect_node(from_node, from_port, to_node, to_port)
+	_autosave()
+
+func _do_disconnect(from_node: StringName, from_port: int, to_node: StringName, to_port: int) -> void:
+	disconnect_node(from_node, from_port, to_node, to_port)
+	_autosave()
+
+func _on_delete_nodes_request(names: Array[StringName]) -> void:
+	var to_remove: Array[GraphNode] = []
+	for name in names:
+		var n := get_node_or_null(NodePath(name)) as GraphNode
+		if n:
+			to_remove.append(n)
+	if to_remove.is_empty():
+		return
+
+	var undo_redo = EditorInterface.get_editor_undo_redo()
+	undo_redo.create_action(\"Delete node(s)\")
+
+	for c in get_connection_list():
+		if c[\"from_node\"] in names or c[\"to_node\"] in names:
+			undo_redo.add_do_method(self, \"_do_disconnect\", c[\"from_node\"], c[\"from_port\"], c[\"to_node\"], c[\"to_port\"])
+			undo_redo.add_undo_method(self, \"_do_connect\", c[\"from_node\"], c[\"from_port\"], c[\"to_node\"], c[\"to_port\"])
+
+	for n in to_remove:
+		undo_redo.add_do_method(self, \"_do_remove_node\", n)
+		undo_redo.add_undo_method(self, \"_do_restore_node\", n)
+
+	undo_redo.commit_action()
+
+func _do_remove_node(n: GraphNode) -> void:
+	remove_child(n)
+	_autosave()
+
+func _do_restore_node(n: GraphNode) -> void:
+	add_child(n)
+	_autosave()
+
+@onready var my_popup: = %AddNodePopup
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed(ADD_NODE_ACTION):
+		if _is_mouse_over_empty_space():
+			my_popup.position = get_global_mouse_position()
+			my_popup.popup()
+			get_viewport().set_input_as_handled()
+
+func _is_mouse_over_empty_space() -> bool:
+	var hovered = get_viewport().gui_get_hovered_control()	
+		
+	if not hovered or not is_ancestor_of(hovered) and hovered != self:
+		return false
+		
+	if hovered == self:
+		return true
+		
+	var current = hovered
+	while current and current != self:
+		if current is GraphNode:
+			return false
+		current = current.get_parent()
+		
+	return true
+
+func to_graph_position(local_pos: Vector2) -> Vector2:
+	return (local_pos + self.scroll_offset) / self.zoom
+
+func _add_node_internal(node: GraphNode) -> void:
+	nodes.append(node)
+	add_child(node)
+
+func _remove_node_internal(node: GraphNode) -> void:
+	nodes.erase(node)
+	remove_child(node)
+	
+
+func add_node(id: String, position: Vector2 = Vector2.ZERO, internal=true) -> void:
+	var node_descriptor := YAPGServer.find_node(id)
+	
+	if not node_descriptor:
+		push_warning(\"Unknown node type '%s'\" % id)
+	
+	var graphNode = GraphNode.new()
+	graphNode.name = \"NODE_%d\" % nodes.size()
+	graphNode.title = node_descriptor.name
+	graphNode.set_meta(\"nodeid\", node_descriptor.id)
+	
+	var ins := node_descriptor.inputs
+	var outs := node_descriptor.outputs
+	
+	var line_count = max(
+		ins.size(),
+		outs.size()
+	)
+	
+	for line in range(line_count):
+		var box = HBoxContainer.new()
+		box.alignment = BoxContainer.ALIGNMENT_CENTER
+		
+		if line < ins.size():
+			var label = Label.new()
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			label.text = ins[line].name
+			box.add_child(label)
+			
+			graphNode.set_slot_enabled_left(line, true)
+			graphNode.set_slot_type_left(line, types[ins[line].type_name])
+		
+		if line < outs.size():
+			var label = Label.new()
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			label.text = outs[line].name
+			box.add_child(label)
+			
+			graphNode.set_slot_enabled_right(line, true)
+			graphNode.set_slot_type_right(line, types[outs[line].type_name])
+		
+		graphNode.add_child(box)
+	
+	
+	
+	graphNode.reset_size()
+	graphNode.position_offset = (position - graphNode.size / 2).snapped(Vector2(snapping_distance, snapping_distance))
+	
+	
+	if internal:
+		_add_node_internal(graphNode)
+	else:
+		var undo_redo = EditorInterface.get_editor_undo_redo()
+		undo_redo.create_action(\"Add Pipeline Node\")
+
+		undo_redo.add_do_method(self, \"_add_node_internal\", graphNode)
+		undo_redo.add_undo_method(self, \"_remove_node_internal\", graphNode)
+
+		undo_redo.commit_action()
+
+func _clear() -> void:
+	self.clear_connections()
+	
+	for node in nodes:
+		remove_child(node)
+		
+	nodes.clear()
+
+func _save(instance: PipelineInstance) -> void:
+	
+	var pipeline = instance.pipeline
+	if pipeline == null:
+		return
+	
+	# copy nodes
+	pipeline.nodes.resize(self.nodes.size())
+	
+	for i in nodes.size():
+		var dst := NodeDescription.new()
+		var src := nodes[i]
+		
+		dst.id = src.get_meta(\"nodeid\")
+		dst.position = src.position_offset
+		
+		pipeline.nodes[i] = dst
+	
+	# copy connections
+	pipeline.connections.resize(self.connections.size())
+	
+	for i in self.connections.size():
+		var dst = PipelineConnection.new()
+		var src = self.connections[i]
+		
+		dst.from_node = String(src[\"from_node\"]).trim_prefix(\"NODE_\").to_int()
+		dst.from_port = src[\"from_port\"]
+		
+		dst.to_node = String(src[\"to_node\"]).trim_prefix(\"NODE_\").to_int()
+		dst.to_port = src[\"to_port\"]
+		
+		pipeline.connections[i] = dst
+	
+	EditorInterface.mark_scene_as_unsaved()
+
+var _loading := false
+var _save_queued := false
+
+func _autosave() -> void:
+	if _loading or _current == null or _save_queued:
+		return
+	_save_queued = true
+	_do_save.call_deferred()
+
+func _do_save() -> void:
+	_save_queued = false
+	if _current:
+		_save(_current)
+
+func _load(instance: PipelineInstance) -> void:
+	
+	if instance == null:
+		return
+	
+	var pipeline = instance.pipeline
+	if pipeline == null:
+		return
+	
+	_loading = true
+	
+	for node in pipeline.nodes:
+		add_node(
+			node.id,
+			node.position
+		)
+	
+	self.connections.resize(pipeline.connections.size())
+	for i in pipeline.connections.size():
+		var connection = pipeline.connections[i]
+		
+		self.connect_node(
+			\"NODE_%d\" % connection.from_node,
+			connection.from_port,
+			\"NODE_%d\" % connection.to_node,
+			connection.to_port,
+		)
+	
+	_loading = false
+
+func _on_new_selection(instance: PipelineInstance, _old: PipelineInstance) -> void:
+	_current = instance
+	_clear()
+	_load(instance)
+"
+
+[sub_resource type="GDScript" id="GDScript_bdupp"]
+script/source = "@tool
+extends Label
+
+
+# Called when the node enters the scene tree for the first time.
+func _ready() -> void:
+	pass # Replace with function body.
+
+
+# Called every frame. 'delta' is the elapsed time since the previous frame.
+func _process(delta: float) -> void:
+	pass
+
+func _set_text(node_name: String) -> void:
+	self.text = \"Selected : %s\" % node_name
+
+func _on_pipeline_dock_new_selection(pipeline: PipelineInstance, _old: PipelineInstance) -> void:
+	if pipeline == null:
+		_set_text(\"None\")
+	else:
+		_set_text(pipeline.name)
+"
+
+[sub_resource type="GDScript" id="GDScript_q1mxm"]
+script/source = "@tool
+extends Control
+
+@onready var addPipeline:Control = $\"AddPipeline\"
+@onready var addPipelineInstance:Control = $\"AddPipelineInstance\"
+
+# probably worst solution, but works
+func _process(_delta: float) -> void:
+	_check(owner.selected)
+
+func _check(instance: PipelineInstance) -> void:
+	if instance == null:
+		missing_instance()
+		return
+	
+	if instance.pipeline == null:
+		missing_pipeline()
+		return
+	
+	hide()
+
+func missing_instance() -> void:
+	addPipeline.hide()
+	addPipelineInstance.show()
+	show()
+
+func missing_pipeline() -> void:
+	addPipeline.show()
+	addPipelineInstance.hide()
+	show()
+
+func _on_pipeline_dock_new_selection(instance: PipelineInstance, _old: PipelineInstance) -> void:
+	_check(instance)
+"
+
+[sub_resource type="GDScript" id="GDScript_eenk1"]
+script/source = "@tool
+extends Button
+
+func _pressed() -> void:
+	var selected:PipelineInstance = owner.selected
+	selected.pipeline = Pipeline.new()
+"
+
+[sub_resource type="GDScript" id="GDScript_twm3o"]
+script/source = "@tool
+extends Button
+
+func _selected(path: String):
+	if path.is_empty():
+		return
+	
+	var pipeline:Pipeline = load(path)
+	var selected:PipelineInstance = owner.selected
+	selected.pipeline = pipeline
+
+func _pressed() -> void:
+	EditorInterface.popup_quick_open(_selected, [&\"Pipeline\"])
+"
+
+[node name="PipelineDock" type="EditorDock" unique_id=1345100768]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+title = "Planet Pipeline"
+closable = true
+default_slot = 8
+available_layouts = 6
+script = SubResource("GDScript_t8jc7")
+
+[node name="AddNodePopup" type="PopupMenu" parent="." unique_id=211543966]
+unique_name_in_owner = true
+oversampling_override = 1.0
+size = Vector2i(281, 704)
+keep_title_visible = true
+system_menu_id = 4
+search_bar_enabled = true
+item_count = 1
+item_0/text = "Points"
+item_0/id = 0
+script = SubResource("GDScript_8acki")
+
+[node name="HSplitContainer" type="HSplitContainer" parent="." unique_id=514069630]
+layout_mode = 2
+split_offsets = PackedInt32Array(-141)
+split_offset = -141
+
+[node name="GraphEdit" type="GraphEdit" parent="HSplitContainer" unique_id=1656859945]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+grid_pattern = 1
+right_disconnects = true
+connections = Array[Dictionary]([{
+"from_node": &"NODE_0",
+"from_port": 0,
+"keep_alive": false,
+"to_node": &"NODE_1",
+"to_port": 0
+}])
+script = SubResource("GDScript_rhd1n")
+
+[node name="currentPipelineLabel" type="Label" parent="HSplitContainer/GraphEdit" unique_id=1554663346]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -33.0
+offset_bottom = 57.0
+grow_horizontal = 0
+text = "Selected : PipelineInstance"
+script = SubResource("GDScript_bdupp")
+
+[node name="HBoxContainer" type="HBoxContainer" parent="HSplitContainer/GraphEdit" unique_id=427261333]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_top = -40.0
+offset_right = 40.0
+grow_vertical = 0
+
+[node name="Label" type="Label" parent="HSplitContainer/GraphEdit/HBoxContainer" unique_id=625297027]
+layout_mode = 2
+text = "Press 'A' to add node"
+
+[node name="Panel" type="VBoxContainer" parent="HSplitContainer" unique_id=186852582]
+layout_mode = 2
+
+[node name="HBoxContainer" type="HBoxContainer" parent="HSplitContainer/Panel" unique_id=690815089]
+layout_mode = 2
+
+[node name="COMPILE" type="Button" parent="HSplitContainer/Panel/HBoxContainer" unique_id=1582505146]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+text = "Compile"
+
+[node name="CLOSE" type="Button" parent="HSplitContainer/Panel/HBoxContainer" unique_id=1824700680]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+text = "Close"
+
+[node name="HSeparator" type="HSeparator" parent="HSplitContainer/Panel" unique_id=292699946]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="HSplitContainer/Panel" unique_id=278213722]
+layout_mode = 2
+text = "Node"
+horizontal_alignment = 1
+
+[node name="Editor" type="GridContainer" parent="HSplitContainer/Panel" unique_id=1784536970]
+layout_mode = 2
+columns = 2
+
+[node name="Label" type="Label" parent="HSplitContainer/Panel/Editor" unique_id=1438073564]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Input A"
+
+[node name="LineEdit" type="LineEdit" parent="HSplitContainer/Panel/Editor" unique_id=265557025]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "0"
+placeholder_text = "0"
+
+[node name="AddPipelineModal" type="Control" parent="." unique_id=1026287158]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+script = SubResource("GDScript_q1mxm")
+
+[node name="ColorRect" type="ColorRect" parent="AddPipelineModal" unique_id=1410566106]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.23753902, 0.23753917, 0.23753908, 0.42745098)
+
+[node name="AddPipelineInstance" type="Control" parent="AddPipelineModal" unique_id=1434161964]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SelectPipeline" type="Label" parent="AddPipelineModal/AddPipelineInstance" unique_id=1998414929]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -112.0
+offset_top = -14.5
+offset_right = 112.0
+offset_bottom = 14.5
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 4
+text = "Select a PipelineInstance Node"
+
+[node name="AddPipeline" type="VBoxContainer" parent="AddPipelineModal" unique_id=600271350]
+layout_mode = 1
+anchors_preset = 14
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_top = -16.5
+offset_bottom = 16.5
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Add" type="Button" parent="AddPipelineModal/AddPipeline" unique_id=635063896]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+text = "Add Pipeline to node"
+script = SubResource("GDScript_eenk1")
+
+[node name="Select" type="Button" parent="AddPipelineModal/AddPipeline" unique_id=174244982]
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Or select one"
+script = SubResource("GDScript_twm3o")
+
+[node name="RELOAD" type="Button" parent="." unique_id=1600141524]
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 8
+text = "Reload dock"
+
+[connection signal="new_selection" from="." to="HSplitContainer/GraphEdit" method="_on_new_selection"]
+[connection signal="new_selection" from="." to="HSplitContainer/GraphEdit/currentPipelineLabel" method="_on_pipeline_dock_new_selection"]
+[connection signal="new_selection" from="." to="AddPipelineModal" method="_on_pipeline_dock_new_selection"]
+[connection signal="new_selection" from="." to="AddPipelineModal/AddPipeline/Add" method="_on_pipeline_dock_new_selection"]
+[connection signal="id_pressed" from="AddNodePopup" to="AddNodePopup" method="_on_id_pressed"]
+[connection signal="pressed" from="HSplitContainer/Panel/HBoxContainer/CLOSE" to="." method="_on_close_pressed"]
+[connection signal="pressed" from="RELOAD" to="." method="_on_reload_pressed"]

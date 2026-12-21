@@ -4,6 +4,7 @@ pub mod storage;
 pub mod components;
 pub mod server;
 pub mod planet;
+mod nodes;
 
 use godot::prelude::*;
 

@@ -20,12 +20,14 @@ pub struct Temperatures{
 }
 
 impl Temperatures{
+    #[tracing::instrument]
     fn set_temperature(cells: &Vec<u32>, target: f32, temperatures: &mut Vec<f32>){
         for cell in cells{
             temperatures[*cell as usize] = target; 
         }
     }
 
+    #[tracing::instrument]
     fn assign_base_temperature(&self, data: &mut PlanetData) -> anyhow::Result<Vec<f32>>{
         let mut temperatures = vec![0.0; data.cells.count as usize];
 
@@ -50,6 +52,7 @@ impl Temperatures{
         Ok(temperatures)
     }
 
+    #[tracing::instrument]
     fn transfer_tempetature(&self, data: &PlanetData, temperatures: &mut Vec<f32>) -> anyhow::Result<()>{
 
         use bitvec::bitvec;
@@ -107,6 +110,7 @@ impl Temperatures{
         Ok(())
     }
 
+    #[tracing::instrument]
     fn diffuse(&self, data: &PlanetData, temperatures: &mut Vec<f32>, forward: bool){
         let range = 
             if forward {
@@ -152,6 +156,7 @@ impl Temperatures{
         *temperatures = next_temperatures;
     }
 
+    #[tracing::instrument]
     fn diffuse_tempetature(&self, data: &PlanetData, temperatures: &mut Vec<f32>) -> anyhow::Result<()>{
 
         for i in 0..self.diffuse_steps{
@@ -161,6 +166,7 @@ impl Temperatures{
         Ok(())
     }
 
+    #[tracing::instrument]
     fn add_noise(&self, data: &PlanetData, temperatures: &mut Vec<f32>) -> anyhow::Result<()>{
         use noise::{Fbm, MultiFractal, NoiseFn, Simplex};
 
@@ -181,6 +187,7 @@ impl Temperatures{
         Ok(())
     }
 
+    #[tracing::instrument]
     pub fn run(&self, data: &mut PlanetData) -> anyhow::Result<()> {
         let mut temperatures = self.assign_base_temperature(data)?;
         self.transfer_tempetature(&data, &mut temperatures)?;

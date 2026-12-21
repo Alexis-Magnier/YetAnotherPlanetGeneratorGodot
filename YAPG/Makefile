@@ -3,11 +3,6 @@
 CRATE_NAME := yapg_gd
 TARGET_DIR := ../godot/addons/YAPG/target
 
-# Pinned toolchain — single source of truth. Bump deliberately, not via `rustup update`.
-# Latest stable for: EH default (panic=abort path), the --export=__heap_base requirement,
-# and -Zbuild-std on emscripten.
-NIGHTLY := nightly-2026-06-19
-
 # Shared flags. panic=abort (in Cargo.toml) handles EH; no -wasm-use-legacy-eh needed.
 RUSTFLAGS_COMMON := -C relocation-model=pic \
 					-C link-args=-sSIDE_MODULE=2 \
@@ -23,7 +18,7 @@ RUSTFLAGS_THREADS := $(RUSTFLAGS_COMMON) \
 
 RUSTFLAGS_NOTHREADS := $(RUSTFLAGS_COMMON)
 
-CARGO := cargo +$(NIGHTLY)
+CARGO := cargo
 # Platform-specific cdylib filename produced by Cargo.
 # Windows: yapg_gd.dll
 # macOS:   libyapg_gd.dylib
@@ -46,7 +41,7 @@ all: native
 ensure-toolchain:
 	rustup toolchain install $(NIGHTLY) --profile minimal --component rust-src
 
-native: editor debug
+native: editor
 
 # Optimized (inherits release) with the in-editor API docs. 
 editor: | ensure-toolchain
@@ -64,6 +59,9 @@ debug: | ensure-toolchain
 	mkdir -p $(TARGET_DIR)/debug/
 	cp --remove-destination target/debug/$(LIBRARY) $(TARGET_DIR)/debug/
 # 	mv -f target/debug/$(LIBRARY) $(TARGET_DIR)/debug/
+
+check:
+	@$(CARGO) check
 
 clean:
 	@rm -r target

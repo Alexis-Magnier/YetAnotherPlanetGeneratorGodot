@@ -6,6 +6,7 @@ use super::ComponentEnum;
 use crate::types::PlanetID;
 
 
+#[derive(Debug)]
 pub struct Component{
     pub planet: PlanetID,
     pub enum_type: ComponentEnum,

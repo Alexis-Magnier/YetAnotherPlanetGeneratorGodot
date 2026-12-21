@@ -54,12 +54,16 @@ impl WeightedSampler {
 #[derive(Debug, Clone)]
 pub struct PlateBaseMaterial{
     pub probabilistic_weight: f32,
+
     pub density_mean: f32,
     pub density_dev: f32,
+
     pub height_mean: f32,
     pub height_dev: f32,
+
     pub thermal_cooldown: f32,
     pub thermal_diffusion_rate: f32,
+    
     pub strength_mean: f32,
     pub strength_dev: f32,
 }
@@ -94,7 +98,7 @@ pub struct PlateGenerator{
 }
 
 impl PlateGenerator{
-    fn make_rng(&self) -> impl Rng{
+    fn make_rng(&self) -> impl Rng + std::fmt::Debug {
         Box::new(StdRng::seed_from_u64(self.seed as u64))
     }
 
@@ -138,7 +142,8 @@ impl PlateGenerator{
     /// Generates a list of `plate_count` seed cells.
     /// They are uniformally sampled and may form awkardly close seeds
     /// TODO : Maybe implement blue noise
-    fn generate_seeds(&self, rng: &mut impl Rng, data: &PlanetData) -> Vec<u32>{
+    #[tracing::instrument]
+    fn generate_seeds(&self, rng: &mut (impl Rng + std::fmt::Debug), data: &PlanetData) -> Vec<u32>{
         let cell_count = data.cells.position.len() as u32;
 
         (0..self.plate_count).map(|_| {
@@ -146,7 +151,8 @@ impl PlateGenerator{
         }).collect()
     }
 
-    fn assign_priorities(&self, rng: &mut impl Rng) -> anyhow::Result<Vec<f32>>{
+    #[tracing::instrument]
+    fn assign_priorities(&self, rng: &mut (impl Rng + std::fmt::Debug)) -> anyhow::Result<Vec<f32>>{
         use rand_distr::{Normal, Distribution};
 
         let distribution = Normal::new(self.priority_mean, self.priority_dev)?;
@@ -156,7 +162,8 @@ impl PlateGenerator{
         }).collect())
     }
 
-    fn assign_directions(&self, rng: &mut impl Rng) -> anyhow::Result<Vec<(f32, Vec3)>>{
+    #[tracing::instrument]
+    fn assign_directions(&self, rng: &mut (impl Rng + std::fmt::Debug)) -> anyhow::Result<Vec<(f32, Vec3)>>{
         use rand_distr::{Normal, Distribution};
 
         let distribution = Normal::new(self.directionnal_preference_mean, self.directionnal_preference_dev)?;
@@ -166,7 +173,8 @@ impl PlateGenerator{
         }).collect())
     }
 
-    fn generate_plates(&self, rng: &mut impl Rng, data: &mut PlanetData) -> anyhow::Result<()>{
+    #[tracing::instrument]
+    fn generate_plates(&self, rng: &mut (impl Rng + std::fmt::Debug), data: &mut PlanetData) -> anyhow::Result<()>{
         let cell_count = data.cells.position.len() as u32;
 
         let mut cells_plate = vec![u32::MAX; cell_count as usize];
@@ -230,7 +238,8 @@ impl PlateGenerator{
         Ok(())
     }
 
-    fn assign_plate_velocity(&self, rng: &mut impl Rng, data: &mut PlanetData) -> anyhow::Result<()>{
+    #[tracing::instrument]
+    fn assign_plate_velocity(&self, rng: &mut (impl Rng + std::fmt::Debug), data: &mut PlanetData) -> anyhow::Result<()>{
         use rand_distr::{Normal, Distribution};
 
         let distribution = Normal::new(self.velocity_mean, self.velocity_dev)?;
@@ -247,7 +256,8 @@ impl PlateGenerator{
         Ok(())
     }
 
-    fn assign_plate_properties(&self, rng: &mut impl Rng, data: &mut PlanetData) -> anyhow::Result<()>{
+    #[tracing::instrument]
+    fn assign_plate_properties(&self, rng: &mut (impl Rng + std::fmt::Debug), data: &mut PlanetData) -> anyhow::Result<()>{
 
         let index_weights:Vec<f32> = self.materials.iter().map(|m|{
                 m.probabilistic_weight
@@ -290,7 +300,8 @@ impl PlateGenerator{
         Ok(())
     }
 
-    fn make_density(&self, mut rng: &mut impl Rng, materials: &Vec<u32>) -> anyhow::Result<(Vec<f32>, Vec<f32>)> {
+    #[tracing::instrument]
+    fn make_density(&self, mut rng: &mut (impl Rng + std::fmt::Debug), materials: &Vec<u32>) -> anyhow::Result<(Vec<f32>, Vec<f32>)> {
         use rand_distr::{Normal, Distribution};
 
         Ok((0..self.plate_count)
@@ -313,7 +324,8 @@ impl PlateGenerator{
         )
     }
 
-    fn make_height(&self, mut rng: &mut impl Rng, materials: &Vec<u32>) -> anyhow::Result<(Vec<f32>, Vec<f32>)> {
+    #[tracing::instrument]
+    fn make_height(&self, mut rng: &mut (impl Rng + std::fmt::Debug), materials: &Vec<u32>) -> anyhow::Result<(Vec<f32>, Vec<f32>)> {
         use rand_distr::{Normal, Distribution};
 
         Ok((0..self.plate_count)
@@ -328,7 +340,7 @@ impl PlateGenerator{
                     material.height_dev,
                 )?;
     
-                Ok((normal.sample(&mut rng), material.density_dev))
+                Ok((normal.sample(&mut rng), material.height_dev))
             })
             .collect::<anyhow::Result<Vec<_>>>()?
             .into_iter()
@@ -336,7 +348,8 @@ impl PlateGenerator{
         )
     }
 
-    fn make_strength(&self, mut rng: &mut impl Rng, materials: &Vec<u32>) -> anyhow::Result<(Vec<f32>, Vec<f32>)> {
+    #[tracing::instrument]
+    fn make_strength(&self, mut rng: &mut (impl Rng + std::fmt::Debug), materials: &Vec<u32>) -> anyhow::Result<(Vec<f32>, Vec<f32>)> {
         use rand_distr::{Normal, Distribution};
 
         Ok((0..self.plate_count)
@@ -359,6 +372,7 @@ impl PlateGenerator{
         )
     }
 
+    #[tracing::instrument]
     pub fn run(&self, data: &mut PlanetData) -> anyhow::Result<()> {
         let mut rng = self.make_rng();
         

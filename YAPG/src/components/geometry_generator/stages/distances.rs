@@ -6,12 +6,14 @@ use super::PlanetData;
 pub struct AssignDistances{}
 
 impl AssignDistances{
+    #[tracing::instrument]
     fn assign_distances(&self, data: &mut PlanetData) -> anyhow::Result<()>{
         data.cells.convergent_dist = self.assign_distance_field(&data.convergent_cells, data);
         data.cells.divergent_dist = self.assign_distance_field(&data.divergent_cells, data);
         Ok(())
     }
 
+    #[tracing::instrument]
     fn assign_distance_field(
         &self,
         seeds: &Vec<u32>,
@@ -52,6 +54,7 @@ impl AssignDistances{
         distances
     }
 
+    #[tracing::instrument]
     pub fn run(&self, data: &mut PlanetData) -> anyhow::Result<()> {
         self.assign_distances(data)
     }

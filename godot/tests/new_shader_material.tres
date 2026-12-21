@@ -1,0 +1,45 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://67gti5jkw3pe"]
+
+[sub_resource type="Shader" id="Shader_ry45r"]
+code = "shader_type spatial;
+
+varying float height;
+
+uniform float vertex_scale;
+uniform float scale;
+uniform float offset;
+uniform float min_height;
+
+void vertex() {
+	height = CUSTOM0.x;
+	
+	VERTEX = VERTEX * (1.0 + max(min_height, height * vertex_scale));
+	// Called for every vertex the material is visible on.
+}
+
+vec3 getTerrainColor(float h) {
+    // h expected in range [-1.0, 1.0]
+    if (h < -0.6) return mix(vec3(0.008, 0.043, 0.149), vec3(0.043, 0.129, 0.290), (h + 1.0) / 0.4);
+    if (h < -0.2) return mix(vec3(0.043, 0.129, 0.290), vec3(0.122, 0.369, 0.549), (h + 0.6) / 0.4);
+    if (h <  0.0) return mix(vec3(0.122, 0.369, 0.549), vec3(0.851, 0.765, 0.510), (h + 0.2) / 0.2);
+    if (h <  0.1) return mix(vec3(0.851, 0.765, 0.510), vec3(0.322, 0.549, 0.220), h / 0.1);
+    if (h <  0.3) return mix(vec3(0.322, 0.549, 0.220), vec3(0.176, 0.349, 0.133), (h - 0.1) / 0.2);
+    if (h <  0.5) return mix(vec3(0.176, 0.349, 0.133), vec3(0.549, 0.451, 0.294), (h - 0.3) / 0.2);
+    if (h <  0.7) return mix(vec3(0.549, 0.451, 0.294), vec3(0.361, 0.322, 0.282), (h - 0.5) / 0.2);
+    if (h <  0.85) return mix(vec3(0.361, 0.322, 0.282), vec3(0.722, 0.698, 0.655), (h - 0.7) / 0.15);
+    return mix(vec3(0.722, 0.698, 0.655), vec3(1.0, 1.0, 1.0), (h - 0.85) / 0.15);
+}
+
+void fragment() {
+	vec3 color = getTerrainColor(height * scale - offset);
+	
+	ALBEDO = color;
+}"
+
+[resource]
+render_priority = 0
+shader = SubResource("Shader_ry45r")
+shader_parameter/vertex_scale = 0.69
+shader_parameter/scale = 36.095
+shader_parameter/offset = 1.99
+shader_parameter/min_height = 0.039

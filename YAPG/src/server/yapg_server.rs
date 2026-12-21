@@ -60,6 +60,14 @@ impl YAPGServer{
     }
 
     #[func]
+    fn generate_planet_profiled(&mut self, planet: PlanetID, node: Gd<Node>, filepath: String){
+        match self.implementation.generate_planet_profiled(planet, node, &filepath){
+            Ok(()) => godot_print!("[YAPGServer] Profile file located here : \"{}\"", &filepath),
+            Err(err) => godot_error!("[YAPGServer] {err}")
+        }
+    }
+
+    #[func]
     fn tick_planet(&mut self, planet: PlanetID, dt: f32){
         if let Err(err) = self.implementation.tick_planet(planet, dt){
             godot_error!("[YAPGServer] {err}");
@@ -89,5 +97,10 @@ impl YAPGServer{
     #[func]
     fn component_exists(&self, component: ComponentID) -> bool{
         self.implementation.component_exists(component)
+    }
+
+    #[func]
+    fn get_available_nodes(&self) -> bool{
+        true
     }
 }

@@ -1,0 +1,10 @@
+[package]
+name = "yapg-core"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+godot = { workspace = true }
+yapg-macro = { workspace = true }
+thiserror = "2"
+inventory = "0.3"

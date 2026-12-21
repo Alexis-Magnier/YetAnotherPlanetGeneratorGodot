@@ -1,0 +1,10 @@
+[package]
+name = "yapg-builtin"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+yapg-core = { workspace = true }
+
+glam = "0.34.3"
+inventory = "0.3"

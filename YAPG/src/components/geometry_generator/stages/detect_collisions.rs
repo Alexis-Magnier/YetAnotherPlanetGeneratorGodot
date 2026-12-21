@@ -1,3 +1,4 @@
+use rayon::prelude::*;
 use rand_distr::num_traits::Inv;
 use glam::Vec3;
 
@@ -14,95 +15,102 @@ pub struct CollisionDetection{
 
 impl CollisionDetection{
 
-    fn detect_collisions(&self, data: &mut PlanetData) -> anyhow::Result<()>{
-        
+    #[tracing::instrument]
+    fn detect_collisions(&self, data: &mut PlanetData) -> anyhow::Result<()> {
+
         let cell_count = data.cells.position.len();
         let dt = self.dt;
 
-        let mut cell_stress = vec![Vec3::ZERO; cell_count];
-        let mut cell_height = vec![f32::NAN; cell_count];
+        let results: Vec<(u32, f32, Vec3, u8)> = (0..cell_count)
+            .into_par_iter()
+            .map(|current_cell| {
+                let mut best_compression = f32::NEG_INFINITY;
+                let mut best_cell = u32::MAX;
 
-        let mut convergent_cells: Vec<u32> = Vec::new();
-        let mut divergent_cells: Vec<u32> = Vec::new();
-        let mut transform_cells: Vec<u32> = Vec::new();
+                let current_plate = data.cells.plate_id[current_cell];
+                let current_plate_vec = &data.plates.velocity[current_plate as usize];
+                let current_pos = &data.cells.position[current_cell];
+                let current_pos_after = current_pos + current_plate_vec * dt;
 
-        for current_cell in 0..cell_count{
-            let mut best_compression = f32::NEG_INFINITY;
-            let mut best_cell = u32::MAX;
+                for neighbor in data.mesh.r_circulate_r(current_cell as u32) {
+                    let n_idx = neighbor as usize;
+                    let n_plate = data.cells.plate_id[n_idx];
 
-            let current_plate = data.cells.plate_id[current_cell];
-            let current_plate_vec = &data.plates.velocity[current_plate as usize];
-            let current_pos = &data.cells.position[current_cell];
-            let current_pos_after = current_pos + current_plate_vec * dt;
+                    if current_plate == n_plate {
+                        continue;
+                    }
 
-            for neighbor in data.mesh.r_circulate_r(current_cell as u32){
-                let n_idx = neighbor as usize;
-                let n_plate = data.cells.plate_id[n_idx];
+                    let n_plate_vec = &data.plates.velocity[n_plate as usize];
+                    let n_pos = &data.cells.position[n_idx];
+                    let n_pos_after = n_pos + n_plate_vec * dt;
 
-                if current_plate == n_plate{
-                    continue;
+                    let distance_before = (current_pos - n_pos).length();
+                    let distance_after = (current_pos_after - n_pos_after).length();
+
+                    let compression = (distance_before - distance_after).inv();
+
+                    if compression > best_compression {
+                        best_cell = neighbor;
+                        best_compression = compression;
+                    }
                 }
 
-                let n_plate_vec = &data.plates.velocity[n_plate as usize];
-
-                let n_pos = &data.cells.position[n_idx];
-                let n_pos_after = n_pos + n_plate_vec * dt;
-
-                let distance_before = (current_pos - n_pos).length();
-                let distance_after  = (current_pos_after - n_pos_after).length();
-
-                let compression =  (distance_before - distance_after).inv();
-
-                if compression > best_compression{
-                    best_cell = neighbor;
-                    best_compression = compression;
+                // Defaults if no valid neighbor cell found
+                if best_cell == u32::MAX {
+                    return (current_cell as u32, f32::NAN, Vec3::ZERO, 3); // 3 = unclassified/skipped
                 }
-            }
-            
-            // If there is no best cell, skip
-            // This cases can append if all the cell's neighbor are on the same plate
-            if best_cell == u32::MAX {
-                continue;
-            }
 
-            
-            let best_plate = data.cells.plate_id[best_cell as usize];
-            let best_plate_vec = &data.plates.velocity[best_plate as usize];
+                let best_plate = data.cells.plate_id[best_cell as usize];
+                let best_plate_vec = &data.plates.velocity[best_plate as usize];
+                let dir = (data.cells.position[best_cell as usize] - current_pos).normalize();
 
+                let rel_vel = current_plate_vec - best_plate_vec;
+                let convergent_stress = rel_vel.dot(dir);
 
-            let dir = (data.cells.position[best_cell as usize] - current_pos).normalize();
+                let current_weight = data.plates.density_mean[current_plate as usize]
+                    * data.plates.thickness_mean[current_plate as usize];
+                let best_weight = data.plates.density_mean[best_plate as usize]
+                    * data.plates.thickness_mean[best_plate as usize];
 
-            // Relative velocity of current plate relative to best plate
-            let rel_vel = current_plate_vec - best_plate_vec;
-            
-            // How much the cell is converging toward the other
-            // A negative value thus represents a divergent collision
-            let convergent_stress = rel_vel.dot(dir);
+                let subduction_factor =
+                    (current_weight - best_weight) * self.weight_stress_factor * convergent_stress;
 
-
-            let current_weight = data.plates.density_mean[current_plate as usize] * data.plates.thickness_mean[current_plate as usize];
-            let best_weight = data.plates.density_mean[best_plate as usize] * data.plates.thickness_mean[best_plate as usize];
-
-            let subduction_factor = (current_weight - best_weight) * self.weight_stress_factor * convergent_stress;
-
-            if convergent_stress >= self.boundary_threshold {
-                convergent_cells.push(current_cell as u32);
-
-                let height = if subduction_factor > 0.0 {
+                let (height, category) = if convergent_stress >= self.boundary_threshold {
+                    let h = if subduction_factor > 0.0 {
                         self.self_subduction_height
                     } else {
                         self.other_subduction_height
                     } * subduction_factor.abs();
+                    (h, 0) // 0 = convergent
+                } else if convergent_stress <= -self.boundary_threshold {
+                    (f32::NAN, 1) // 1 = divergent
+                } else {
+                    (f32::NAN, 2) // 2 = transform
+                };
 
-                cell_height[current_cell] = height;
+                let stress = dir * convergent_stress;
+                (current_cell as u32, height, stress, category)
+            })
+            .collect();
 
-            } else if convergent_stress <= -self.boundary_threshold{
-                divergent_cells.push(current_cell as u32);
-            } else {
-                transform_cells.push(current_cell as u32);
+        // Unpack results sequentially into data structures
+        let mut cell_stress = vec![Vec3::ZERO; cell_count];
+        let mut cell_height = vec![f32::NAN; cell_count];
+        let mut convergent_cells = Vec::new();
+        let mut divergent_cells = Vec::new();
+        let mut transform_cells = Vec::new();
+
+        for (cell_id, height, stress, category) in results {
+            let idx = cell_id as usize;
+            cell_height[idx] = height;
+            cell_stress[idx] = stress;
+
+            match category {
+                0 => convergent_cells.push(cell_id),
+                1 => divergent_cells.push(cell_id),
+                2 => transform_cells.push(cell_id),
+                _ => {} // Skipped cells
             }
-
-            cell_stress[current_cell] = dir * convergent_stress;
         }
 
         data.convergent_cells = convergent_cells;
@@ -115,6 +123,7 @@ impl CollisionDetection{
         Ok(())
     }
 
+    #[tracing::instrument]
     pub fn run(&self, data: &mut PlanetData) -> anyhow::Result<()> {
         self.detect_collisions(data)
     }

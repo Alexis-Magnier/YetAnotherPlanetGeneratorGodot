@@ -16,7 +16,7 @@ use super::ComponentError;
 use anyhow::bail;
 use glam::Vec3;
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Parameters{
     pub material: Option<Gd<Material>>
 }
@@ -32,6 +32,7 @@ impl Parameters{
 unsafe impl Sync for Parameters {}
 unsafe impl Send for Parameters {}
 
+#[derive(Debug)]
 pub struct MeshGeneratorComponent{
     pub parameters: RwLock<Parameters>,
 
@@ -50,6 +51,7 @@ impl MeshGeneratorComponent{
         }
     }
 
+    #[tracing::instrument]
     fn get_mesh_node(&self, node: &mut Gd<Node>) -> anyhow::Result<Gd<MeshInstance3D>> {
         const MESH_NAME: &str = "MESH";
 
@@ -76,10 +78,11 @@ impl MeshGeneratorComponent{
         Ok(mesh)
     }
 
-    fn generate_triangle_centers(data: &GeometryProperty) -> Vec<Vec3> {
+    #[tracing::instrument]
+    fn generate_triangle_centers_heights(data: &GeometryProperty) -> (Vec<Vec3>, Vec<f32>) {
         let mesh = &data.mesh;
         let positions = &data.points;
-        // let height = &data.height;
+        let heights = &data.height;
         let triangle_count = mesh.num_triangles;
 
         (0..triangle_count).map(|t| {
@@ -93,7 +96,9 @@ impl MeshGeneratorComponent{
             let b_pos = positions[b as usize];
             let c_pos = positions[c as usize];
 
-            (a_pos + b_pos + c_pos) / 3.
+            let h = (heights[a] + heights[b] + heights[c]) / 3.;
+
+            ((a_pos + b_pos + c_pos) / 3., h)
         }).collect()
     }
 
@@ -121,6 +126,7 @@ impl ComponentImpl for MeshGeneratorComponent{
         return "Mesh Generator"
     }
     
+    #[tracing::instrument]
     fn generate(&self, storage: &mut PlanetPropertyRegistry) -> Result<(), ComponentError> {
         let parameters = self.parameters.read().unwrap().clone();
         
@@ -145,7 +151,7 @@ impl ComponentImpl for MeshGeneratorComponent{
         height.fill(0.0);
 
 
-        let t_center = Self::generate_triangle_centers(&data);
+        let (t_center, t_height) = Self::generate_triangle_centers_heights(&data);
 
         for s in 0..mesh.num_sides{
             let s_idx = s as usize;
@@ -154,15 +160,13 @@ impl ComponentImpl for MeshGeneratorComponent{
             let outer_t = mesh.s_outer_t(s) as usize;
             let r = mesh.s_begin_r(s) as usize;
 
-            let h = data.height[r] / 100.0;
-
             vertices[s_idx * 3 + 0] = Vector3::from_array(t_center[inner_t].to_array());
             vertices[s_idx * 3 + 1] = Vector3::from_array(t_center[outer_t].to_array());
             vertices[s_idx * 3 + 2] = Vector3::from_array(data.points[r].to_array());
 
-            height[s_idx * 3 + 0] = h;
-            height[s_idx * 3 + 1] = h;
-            height[s_idx * 3 + 2] = h;
+            height[s_idx * 3 + 0] = t_height[inner_t] / 100.0;
+            height[s_idx * 3 + 1] = t_height[outer_t] / 100.0;
+            height[s_idx * 3 + 2] = data.height[r] / 100.0;
         }
 
         let mut surface_array = VarArray::new();

@@ -1,4 +1,5 @@
 use std::num::TryFromIntError;
+use serde_derive::{Serialize, Deserialize};
 
 /// Sentinel value used to represent an empty or non-existent halfedge index.
 pub const EMPTY: u32 = u32::MAX;
@@ -13,7 +14,7 @@ pub const EMPTY: u32 = u32::MAX;
 /// # Ghost & Boundary Elements
 /// Outer boundary triangles and regions are wrapped around a synthetic "ghost region"
 /// at `num_regions - 1` to close the topological manifold without special null-checks.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Mesh {
     /// Number of regions marked on the boundary.
     pub num_boundary_regions: u32,

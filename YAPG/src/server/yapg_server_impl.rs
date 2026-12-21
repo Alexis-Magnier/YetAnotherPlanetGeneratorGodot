@@ -3,7 +3,12 @@ use crate::types::*;
 use crate::server::server_error::PlanetServerError;
 use crate::storage::component_storage::ComponentStorage;
 use crate::storage::planet_storage::PlanetStorage;
+
+use std::path::PathBuf;
 use godot::prelude::*;
+use godot::classes::ProjectSettings;
+use tracing_chrome::ChromeLayerBuilder;
+use tracing_subscriber::prelude::*;
 
 pub struct YAPGServerImpl{
     pub planets: PlanetStorage,
@@ -36,7 +41,7 @@ impl YAPGServerImpl{
             }
         }
 
-    Ok(())
+        Ok(())
     }
 
 
@@ -52,7 +57,23 @@ impl YAPGServerImpl{
         planet.generate(&self.components, node)
             .map_err(|err| PlanetServerError::PlanetGenerationError(err))
     }
+    
+    pub fn generate_planet_profiled(&mut self, planet_id: PlanetID, node: Gd<Node>, filepath: &String) -> Result<(), PlanetServerError>{
+        let planet = self.planets.get_mut(planet_id)
+            .ok_or_else(|| PlanetServerError::PlanetNotFound(planet_id))?;
 
+        let (chrome_layer, _guard) = ChromeLayerBuilder::new()
+            .file(filepath)
+            .build();
+
+        let subscriber = tracing_subscriber::registry().with(chrome_layer);
+
+        let result = tracing::subscriber::with_default(subscriber, || {
+            planet.generate(&self.components, node)
+        });
+
+        result.map_err(|err| PlanetServerError::PlanetGenerationError(err))
+    }
 
     pub fn tick_planet(&mut self, planet_id: PlanetID, dt: f32) -> Result<(), PlanetServerError>{
         let planet = self.planets.get_mut(planet_id)

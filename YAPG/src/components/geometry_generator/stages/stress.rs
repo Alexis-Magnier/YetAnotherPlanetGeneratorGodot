@@ -22,6 +22,7 @@ pub struct Stress{
 }
 
 impl Stress{
+    #[tracing::instrument]
     fn transfer_stress(&self, data: &mut PlanetData) -> anyhow::Result<()> {
         let stresses = &mut data.cells.stress;
 
@@ -150,6 +151,7 @@ impl Stress{
         Ok(())
     }
 
+    #[tracing::instrument]
     fn diffuse(&self, data: &mut PlanetData) -> anyhow::Result<()>{
 
         let stress = &mut data.cells.stress;
@@ -180,6 +182,7 @@ impl Stress{
         Ok(())
     }
 
+    #[tracing::instrument]
     fn diffuse_stress(&self, data: &mut PlanetData) -> anyhow::Result<()>{
         
         for _ in 0..self.diffuse_steps{
@@ -189,6 +192,7 @@ impl Stress{
         Ok(())
     }
 
+    #[tracing::instrument]
     fn add_noise(&self, data: &mut PlanetData) -> anyhow::Result<()>{
         use noise::{Fbm, MultiFractal, NoiseFn, Simplex};
 
@@ -213,6 +217,7 @@ impl Stress{
         Ok(())
     }
 
+    #[tracing::instrument]
     pub fn run(&self, data: &mut PlanetData) -> anyhow::Result<()> {
 
         self.transfer_stress(data)?;

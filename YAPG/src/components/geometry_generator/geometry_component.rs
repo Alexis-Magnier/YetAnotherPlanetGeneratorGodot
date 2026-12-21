@@ -1,7 +1,5 @@
 use std::sync::RwLock;
 
-use godot::global::godot_print;
-
 use crate::components::ComponentImpl;
 use crate::storage::planet_properties_registry::PlanetPropertyRegistry;
 use super::ComponentError;
@@ -49,6 +47,7 @@ impl Parameters{
         }
     }
 
+    #[tracing::instrument]
     pub fn run(&self, mut data: &mut PlanetData) -> anyhow::Result<()>{
 
         self.cell_generator.run(&mut data)?;
@@ -65,6 +64,7 @@ impl Parameters{
     }
 }
 
+#[derive(Debug)]
 pub struct GeometryGeneratorComponent{
     pub parameters: RwLock<Parameters>
 }
@@ -77,6 +77,7 @@ impl GeometryGeneratorComponent{
         }
     }
 
+    #[tracing::instrument]
     fn generate(&self) -> anyhow::Result<PlanetData> {
         let parameters = self.parameters.read().unwrap().clone();
 
@@ -92,9 +93,10 @@ use super::data::PlanetData;
 
 impl ComponentImpl for GeometryGeneratorComponent{
     fn name(&self) -> &'static str {
-        return "Geometry Generator"
+        "Geometry Generator"
     }
     
+    #[tracing::instrument]
     fn generate(&self, storage: &mut PlanetPropertyRegistry) -> Result<(), ComponentError> {
 
         let data = self.generate()
@@ -108,10 +110,6 @@ impl ComponentImpl for GeometryGeneratorComponent{
             }
         );
         
-        Ok(())
-    }
-    
-    fn update(&self, _storage: &mut PlanetPropertyRegistry, _dt: f32) -> Result<(), ComponentError> {
         Ok(())
     }
 }

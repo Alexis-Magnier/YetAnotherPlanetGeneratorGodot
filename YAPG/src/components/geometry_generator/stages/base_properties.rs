@@ -13,6 +13,7 @@ pub struct AssignBaseProperties{
 }
 
 impl AssignBaseProperties{
+    #[tracing::instrument]
     fn assign_density(&self, data: &mut PlanetData) -> anyhow::Result<()>{
         let noise = Fbm::<Simplex>::new(self.density_noise_seed)
             .set_octaves(self.octaves as usize)
@@ -40,6 +41,7 @@ impl AssignBaseProperties{
         Ok(())
     }
 
+    #[tracing::instrument]
     fn assign_width(&self, data: &mut PlanetData) -> anyhow::Result<()>{
         let noise = Fbm::<Simplex>::new(self.height_noise_seed)
             .set_octaves(self.octaves as usize)
@@ -67,6 +69,7 @@ impl AssignBaseProperties{
         Ok(())
     }
 
+    #[tracing::instrument]
     pub fn run(&self, data: &mut PlanetData) -> anyhow::Result<()> {
         self.assign_density(data)?;
         self.assign_width(data)?;

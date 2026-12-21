@@ -8,3 +8,7 @@ pub use component_impl::ComponentImpl;
 
 pub mod geometry_generator;
 pub mod mesh_generator;
+pub mod erosion;
+pub mod save_geometry;
+pub mod load_geometry;
+pub mod heightmap_loader;

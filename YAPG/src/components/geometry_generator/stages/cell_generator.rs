@@ -1,6 +1,8 @@
 
-use rand::{Rng, SeedableRng};
+use rayon::prelude::*;
+use rand::{Rng, RngExt, SeedableRng};
 use rand::rngs::StdRng;
+use rand::rngs::SmallRng;
 use glam::Vec3;
 
 use super::{Mesh, PlanetData};
@@ -17,12 +19,14 @@ struct TriangulationResult{
     pub halfedges: Vec<u32>
 }
 
+
 impl CellGenerator{
-    fn make_rng(&self) -> impl Rng {
+    fn make_rng(&self) -> impl Rng + std::fmt::Debug {
         StdRng::seed_from_u64(self.seed as u64)
     }
-
-    fn generate_fibbonacy_points(&self, mut rng: impl Rng) -> Vec<Vec3>{
+    
+    #[tracing::instrument]
+    fn generate_fibbonacy_points(&self, mut rng: impl Rng + std::fmt::Debug) -> Vec<Vec3>{
         let n = self.cell_count as usize;
         let jitter = self.jitter as f64;
 
@@ -30,41 +34,45 @@ impl CellGenerator{
             return vec![Vec3::new(0.0, 1.0, 0.0)];
         }
 
-        let mut points: Vec<Vec3> = Vec::with_capacity(n);
-
-        const PI:f64 = core::f64::consts::PI;
+        const PI: f64 = std::f64::consts::PI;
 
         let s = 3.6 / (n as f64).sqrt();
-        let dlong = PI * (3.- f64::sqrt(5.));  /* ~2.39996323 */
+        let dlong = PI * (3.0 - 5.0_f64.sqrt()); /* ~2.39996323 */
         let dz = 2.0 / (n as f64);
 
-        let mut long:f64 = 0.0;
-        let mut z = 1. - dz/2.;
+        // Generate a master seed to instantiate thread-local/per-item RNGs
+        let base_seed: u64 = rng.next_u64();
 
-        for _ in 0..n {
+        (0..n)
+            .into_par_iter()
+            .map(|i| {
+                // Calculate z and long directly from index `i`
+                let z = 1.0 - dz / 2.0 - (i as f64) * dz;
+                let long = (i as f64) * dlong;
 
-            let r = (1. - z*z).sqrt();
-            let mut lat = z.asin();
-            let mut lon = long;
+                let r = (1.0 - z * z).sqrt();
+                let mut lat = z.asin();
+                let mut lon = long;
 
-            let rand_lat = rng.next_u32() as f64 / u32::MAX as f64;
-            let rand_long = rng.next_u32() as f64 / u32::MAX as f64;
+                // Fast local RNG seeded deterministically per index
+                let mut local_rng = SmallRng::seed_from_u64(base_seed.wrapping_add(i as u64));
+                let rand_lat: f64 = local_rng.random();
+                let rand_long: f64 = local_rng.random();
 
-            lat += jitter * rand_lat * (lat - f64::asin(f64::max(-1., z - dz * 2. * PI * r / s)));
-            lon += jitter * rand_long * s/r;
+                let target_lat = f64::asin(f64::max(-1.0, z - dz * 2.0 * PI * r / s));
+                lat += jitter * rand_lat * (lat - target_lat);
+                lon += jitter * rand_long * s / r;
 
-            points.push(Vec3{
-                x: (lat.cos() * lon.cos()) as f32,
-                y: (lat.cos() * lon.sin()) as f32,
-                z: (lat.sin()) as f32,
-            });
-        
-            z -= dz;
-            long += dlong;
-        }
-        points
+                Vec3 {
+                    x: (lat.cos() * lon.cos()) as f32,
+                    y: (lat.cos() * lon.sin()) as f32,
+                    z: (lat.sin()) as f32,
+                }
+            })
+            .collect()
     }
 
+    #[tracing::instrument]
     fn triangulate(&self, points: &mut Vec<Vec3>) -> TriangulationResult{
         use delaunator::{EMPTY, Point, Triangulation, triangulate};
 
@@ -140,6 +148,7 @@ impl CellGenerator{
         }
     }
 
+    #[tracing::instrument]
     pub fn run(&self, data: &mut PlanetData) -> anyhow::Result<()> {
 
         let rng = self.make_rng();

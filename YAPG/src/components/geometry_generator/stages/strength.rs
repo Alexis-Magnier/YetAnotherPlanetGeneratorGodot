@@ -15,6 +15,7 @@ pub struct Strength{
 
 impl Strength{
 
+    #[tracing::instrument]
     fn add_noise(&self, data: &mut PlanetData) -> anyhow::Result<()>{
 
         use noise::{Fbm, MultiFractal, NoiseFn, Simplex};
@@ -43,6 +44,7 @@ impl Strength{
         Ok(())
     }
 
+    #[tracing::instrument]
     fn compute_strength(&self, data: &mut PlanetData) -> anyhow::Result<()>{
         
         data.cells.yeild_strength
@@ -58,6 +60,7 @@ impl Strength{
         Ok(())
     }
 
+    #[tracing::instrument]
     pub fn run(&self, data: &mut PlanetData) -> anyhow::Result<()> {
         self.add_noise(data)?;
         self.compute_strength(data)?;

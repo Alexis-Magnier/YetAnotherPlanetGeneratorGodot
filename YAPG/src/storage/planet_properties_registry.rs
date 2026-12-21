@@ -3,7 +3,10 @@ use std::collections::HashMap;
 use std::ops::{Deref, DerefMut};
 use std::sync::RwLock;
 
-#[derive(Default)]
+pub trait PropertyType: 'static + Send + Sync + std::fmt::Debug {}
+impl<T: 'static + Send + Sync + std::fmt::Debug> PropertyType for T {}
+
+#[derive(Default, Debug)]
 pub struct PlanetPropertyRegistry {
     storage: HashMap<TypeId, RwLock<Box<dyn Any + Send + Sync>>>,
 }
@@ -13,7 +16,8 @@ impl PlanetPropertyRegistry {
         Self::default()
     }
 
-    pub fn insert<T: 'static + Send + Sync>(&mut self, value: T) -> Option<T> {
+    #[tracing::instrument]
+    pub fn insert<T: PropertyType>(&mut self, value: T) -> Option<T> {
         self.storage
             .insert(TypeId::of::<T>(), RwLock::new(Box::new(value)))
             .and_then(|rwlock| {
@@ -24,7 +28,8 @@ impl PlanetPropertyRegistry {
             })
     }
 
-    pub fn get<T: 'static + Send + Sync>(&self) -> Option<PropertyGuard<'_, T>> {
+    #[tracing::instrument]
+    pub fn get<T: PropertyType>(&self) -> Option<PropertyGuard<'_, T>> {
         self.storage
             .get(&TypeId::of::<T>())
             .map(|rwlock| PropertyGuard {
@@ -33,7 +38,8 @@ impl PlanetPropertyRegistry {
             })
     }
 
-    pub fn get_mut<T: 'static + Send + Sync>(&self) -> Option<PropertyGuardMut<'_, T>> {
+    #[tracing::instrument]
+    pub fn get_mut<T: PropertyType>(&self) -> Option<PropertyGuardMut<'_, T>> {
         self.storage
             .get(&TypeId::of::<T>())
             .map(|rwlock| PropertyGuardMut {
@@ -42,7 +48,8 @@ impl PlanetPropertyRegistry {
             })
     }
 
-    pub fn remove<T: 'static + Send + Sync>(&mut self) -> Option<T> {
+    #[tracing::instrument]
+    pub fn remove<T: PropertyType>(&mut self) -> Option<T> {
         self.storage
             .remove(&TypeId::of::<T>())
             .and_then(|rwlock| {
@@ -53,7 +60,8 @@ impl PlanetPropertyRegistry {
             })
     }
 
-    pub fn has<T: 'static + Send + Sync>(&self) -> bool {
+    #[tracing::instrument]
+    pub fn has<T: PropertyType>(&self) -> bool {
         self.storage.contains_key(&TypeId::of::<T>())
     }
 }
@@ -63,7 +71,7 @@ pub struct PropertyGuard<'a, T: ?Sized> {
     _marker: std::marker::PhantomData<&'a T>,
 }
 
-impl<T: 'static + Send + Sync> Deref for PropertyGuard<'_, T> {
+impl<T: PropertyType> Deref for PropertyGuard<'_, T> {
     type Target = T;
     fn deref(&self) -> &T {
         (**self.guard).downcast_ref::<T>().unwrap()
@@ -75,14 +83,14 @@ pub struct PropertyGuardMut<'a, T: ?Sized> {
     _marker: std::marker::PhantomData<&'a mut T>,
 }
 
-impl<T: 'static + Send + Sync> Deref for PropertyGuardMut<'_, T> {
+impl<T: PropertyType> Deref for PropertyGuardMut<'_, T> {
     type Target = T;
     fn deref(&self) -> &T {
         (**self.guard).downcast_ref::<T>().unwrap()
     }
 }
 
-impl<T: 'static + Send + Sync> DerefMut for PropertyGuardMut<'_, T> {
+impl<T: PropertyType> DerefMut for PropertyGuardMut<'_, T> {
     fn deref_mut(&mut self) -> &mut T {
         (**self.guard).downcast_mut::<T>().unwrap()
     }

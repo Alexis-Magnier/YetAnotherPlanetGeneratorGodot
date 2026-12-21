@@ -1,89 +1,79 @@
 [gd_scene format=3 uid="uid://d3pwlawpnkxgn"]
 
-[ext_resource type="Script" uid="uid://cxq6xrr0lmaeh" path="res://addons/YAPG/nodes/components/geometry_generator.gd" id="2_eig8f"]
-[ext_resource type="Script" uid="uid://djv4wb8lsumub" path="res://addons/YAPG/nodes/components/mesh_generator.gd" id="3_7517i"]
-[ext_resource type="YAPG_PlateMaterial" uid="uid://bb3drwuajin1h" path="res://addons/YAPG/nodes/components/plate materials/mafic.tres" id="3_ry45r"]
-[ext_resource type="YAPG_PlateMaterial" uid="uid://cmuvc4n0rsu4k" path="res://addons/YAPG/nodes/components/plate materials/felsic.tres" id="4_dsb46"]
+[ext_resource type="Texture2D" uid="uid://dss0bn6m6bipe" path="res://tests/orogen-evolution-1190551942-10Myr-clouds-year.png" id="7_jenrn"]
 
-[sub_resource type="GDScript" id="GDScript_7517i"]
-script/source = "@tool
-extends YAPG_Planet
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_hp5yr"]
+ground_bottom_color = Color(0.64705884, 0.654902, 0.67058825, 1)
+ground_horizon_color = Color(0.64705884, 0.654902, 0.67058825, 1)
 
-# Called when the node enters the scene tree for the first time.
-func _ready() -> void:
-	if !Engine.is_editor_hint():
-		self.generate()
-"
+[sub_resource type="Sky" id="Sky_t8jc7"]
+sky_material = SubResource("ProceduralSkyMaterial_hp5yr")
 
-[sub_resource type="Shader" id="Shader_ry45r"]
-code = "shader_type spatial;
-render_mode unshaded;
+[sub_resource type="Environment" id="Environment_fpijl"]
+background_mode = 2
+sky = SubResource("Sky_t8jc7")
+ambient_light_source = 3
+ambient_light_energy = 0.0
+fog_light_color = Color(0.64705884, 0.654902, 0.67058825, 1)
+fog_sun_scatter = 0.08
+fog_density = 0.0015
+fog_aerial_perspective = 1.0
+fog_depth_curve = 7.9999857
+fog_depth_begin = 0.0
+fog_depth_end = 154.9
 
-varying float height;
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_fpijl"]
+height = 1.9848633
 
-uniform float vertex_scale;
-uniform float scale;
-uniform float offset;
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_st07h"]
+transparency = 1
+cull_mode = 2
+albedo_texture = ExtResource("7_jenrn")
 
-void vertex() {
-	height = CUSTOM0.x;
-	
-	VERTEX = VERTEX * (1.0 + height * vertex_scale);
-	// Called for every vertex the material is visible on.
-}
+[sub_resource type="SphereMesh" id="SphereMesh_fpijl"]
+material = SubResource("StandardMaterial3D_st07h")
 
-vec3 getTerrainColor(float h) {
-    // h expected in range [-1.0, 1.0]
-    if (h < -0.6) return mix(vec3(0.008, 0.043, 0.149), vec3(0.043, 0.129, 0.290), (h + 1.0) / 0.4);
-    if (h < -0.2) return mix(vec3(0.043, 0.129, 0.290), vec3(0.122, 0.369, 0.549), (h + 0.6) / 0.4);
-    if (h <  0.0) return mix(vec3(0.122, 0.369, 0.549), vec3(0.851, 0.765, 0.510), (h + 0.2) / 0.2);
-    if (h <  0.1) return mix(vec3(0.851, 0.765, 0.510), vec3(0.322, 0.549, 0.220), h / 0.1);
-    if (h <  0.3) return mix(vec3(0.322, 0.549, 0.220), vec3(0.176, 0.349, 0.133), (h - 0.1) / 0.2);
-    if (h <  0.5) return mix(vec3(0.176, 0.349, 0.133), vec3(0.549, 0.451, 0.294), (h - 0.3) / 0.2);
-    if (h <  0.7) return mix(vec3(0.549, 0.451, 0.294), vec3(0.361, 0.322, 0.282), (h - 0.5) / 0.2);
-    if (h <  0.85) return mix(vec3(0.361, 0.322, 0.282), vec3(0.722, 0.698, 0.655), (h - 0.7) / 0.15);
-    return mix(vec3(0.722, 0.698, 0.655), vec3(1.0, 1.0, 1.0), (h - 0.85) / 0.15);
-}
+[sub_resource type="PipelineConnection" id="PipelineConnection_yggfj"]
+to_node = 1
 
-void fragment() {
-	vec3 color = getTerrainColor(height * scale - offset);
-	
-	ALBEDO = color;
-}"
+[sub_resource type="NodeDescription" id="NodeDescription_eig8f"]
+id = "builtin:points.fibonacci_sphere"
+position = Vector2(500, -40)
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_7517i"]
-render_priority = 0
-shader = SubResource("Shader_ry45r")
-shader_parameter/vertex_scale = 0.595
-shader_parameter/scale = 10.0
-shader_parameter/offset = 0.56
+[sub_resource type="NodeDescription" id="NodeDescription_7517i"]
+id = "builtin:points.count"
+position = Vector2(660, 60)
+
+[sub_resource type="NodeDescription" id="NodeDescription_ry45r"]
+id = "builtin:points.fibonacci_sphere"
+position = Vector2(680, -100)
+
+[sub_resource type="Pipeline" id="Pipeline_yggfj"]
+nodes = Array[NodeDescription]([SubResource("NodeDescription_eig8f"), SubResource("NodeDescription_7517i"), SubResource("NodeDescription_ry45r")])
+connections = Array[PipelineConnection]([SubResource("PipelineConnection_yggfj")])
 
 [node name="Test" type="Node3D" unique_id=1471440599]
 
-[node name="Planet" type="Node3D" parent="." unique_id=877155250]
-script = SubResource("GDScript_7517i")
-metadata/_custom_type_script = "uid://u33fe6qepmp"
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=489283534]
+environment = SubResource("Environment_fpijl")
 
-[node name="MeshGenerator" type="Node" parent="Planet" unique_id=168456353]
-script = ExtResource("3_7517i")
-material = SubResource("ShaderMaterial_7517i")
-metadata/_custom_type_script = "uid://djv4wb8lsumub"
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=421643542]
+transform = Transform3D(1, 0, 0, 0, 0.8241262, 0.56640625, 0, -0.56640625, 0.8241262, 0, 0, 0)
+shadow_enabled = true
+directional_shadow_split_1 = 0.003
+directional_shadow_split_2 = 0.032
+directional_shadow_split_3 = 0.148
+directional_shadow_blend_splits = true
+directional_shadow_fade_start = 0.576
+directional_shadow_max_distance = 502.9
+directional_shadow_pancake_size = 27.3
 
-[node name="GeometryGenerator" type="Node" parent="Planet" unique_id=1641985601]
-script = ExtResource("2_eig8f")
-cells_seed = 0
-cells_cell_count = 100000
-plates_seed = 50
-plates_priority_mean = 500.0
-plates_velocity_dev = 2.5
-plates_materials = Array[YAPG_PlateMaterial]([ExtResource("3_ry45r"), ExtResource("4_dsb46")])
-collision_other_subduction_height = 0.1
-stress_noise_frequency = 2.0
-stress_noise_amplitude = 0.1
-stress_noise_persistence = 0.5
-stress_noise_strength_weight = 1.0
-stress_noise_max = 5.0
-isostasy_phase_iterations = 48
-isostasy_mantle_density = 3.3
-isostasy_reference_thickness = 35.0
-metadata/_custom_type_script = "uid://cxq6xrr0lmaeh"
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=409399560]
+mesh = SubResource("CapsuleMesh_fpijl")
+
+[node name="MeshInstance3D2" type="MeshInstance3D" parent="." unique_id=199550867]
+transform = Transform3D(30172.863, -88467.445, -47834.184, 0, -49940.555, 92363.09, -100571.36, -26541.514, -14350.948, 2.9838867, -52134.668, 8.962402)
+mesh = SubResource("SphereMesh_fpijl")
+
+[node name="PipelineInstance" type="PipelineInstance" parent="." unique_id=2091499124]
+pipeline = SubResource("Pipeline_yggfj")

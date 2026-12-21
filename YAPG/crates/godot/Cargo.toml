@@ -1,0 +1,17 @@
+[package]
+name = "yapg-gd"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+godot = { workspace = true }
+yapg-core = { workspace = true }
+yapg-builtin = { workspace = true }
+thiserror = "2"
+
+[features]
+nothreads = ["godot/experimental-wasm-nothreads"]
+editor-docs = ["godot/register-docs"]
+
+[lib]
+crate-type = ["cdylib"]

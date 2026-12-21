@@ -2,6 +2,7 @@ use slotmap::{DefaultKey, Key, KeyData, SlotMap};
 use crate::types::{ComponentID, INVALID_COMPONENT_ID};
 use crate::components::Component;
 
+#[derive(Debug)]
 pub struct ComponentStorage{
     storage: SlotMap<DefaultKey, Component>
 }

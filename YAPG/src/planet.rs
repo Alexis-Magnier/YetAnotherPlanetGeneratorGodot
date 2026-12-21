@@ -8,10 +8,10 @@ use super::storage::{
     planet_properties_registry::PlanetPropertyRegistry
 };
 
-use crate::storage::planet_properties_registry::{PropertyGuard, PropertyGuardMut};
+use crate::storage::planet_properties_registry::{PropertyGuard, PropertyGuardMut, PropertyType};
 use crate::types::ComponentID;
 
-
+#[derive(Debug)]
 pub struct Planet{
     pub components: EnumMap<ComponentEnum, Option<ComponentID>>,
     pub storage: PlanetPropertyRegistry,
@@ -48,30 +48,31 @@ impl Planet{
     }
 
     #[inline]
-    pub fn insert_property<T: 'static + Send + Sync>(&mut self, value: T) -> Option<T>{
+    pub fn insert_property<T: PropertyType>(&mut self, value: T) -> Option<T>{
         return self.storage.insert::<T>(value)
     }
 
     #[inline]
-    pub fn remove_property<T: 'static + Send + Sync>(&mut self) -> Option<T>{
+    pub fn remove_property<T: PropertyType>(&mut self) -> Option<T>{
         return self.storage.remove::<T>()
     }
 
     #[inline]
-    pub fn get_property<T: 'static + Send + Sync>(&mut self) -> Option<PropertyGuard<'_, T>>{
+    pub fn get_property<T: PropertyType>(&mut self) -> Option<PropertyGuard<'_, T>>{
         return self.storage.get::<T>()
     }
     
     #[inline]
-    pub fn get_property_mut<T: 'static + Send + Sync>(&mut self) -> Option<PropertyGuardMut<'_, T>>{
+    pub fn get_property_mut<T: PropertyType>(&mut self) -> Option<PropertyGuardMut<'_, T>>{
         return self.storage.get_mut::<T>()
     }
 
     #[inline]
-    pub fn has_property<T: 'static + Send + Sync>(&mut self) -> bool{
+    pub fn has_property<T: PropertyType>(&mut self) -> bool{
         return self.storage.has::<T>()
     }
     
+    #[tracing::instrument]
     pub fn generate(&mut self, components: &ComponentStorage, node: Gd<Node>) -> Result<(), ComponentError>{
         let mut storage = PlanetPropertyRegistry::default();
 
@@ -89,6 +90,7 @@ impl Planet{
         Ok(())
     }
 
+    #[tracing::instrument]
     pub fn update(&mut self, components: &ComponentStorage, dt: f32) -> Result<(), ComponentError>{
         for (_, c) in &self.components{
             let Some(component_id) = c else { continue };

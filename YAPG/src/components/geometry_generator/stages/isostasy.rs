@@ -1,3 +1,4 @@
+use rayon::prelude::*;
 use glam::Vec3;
 use super::PlanetData;
 
@@ -17,6 +18,7 @@ pub struct Isostasy{
 
 impl Isostasy{
 
+    #[tracing::instrument]
     fn stress_divergence(data: &PlanetData) -> Vec<f32>{
         (0..data.cells.count).map(|c|{
             let idx = c as usize;
@@ -48,6 +50,7 @@ impl Isostasy{
         }).collect()
     }
 
+    #[tracing::instrument]
     fn isostatic_elevation(&self, data: &PlanetData) -> Vec<f32>{
         (0..data.cells.count).map(|c|{
             let idx = c as usize;
@@ -59,11 +62,13 @@ impl Isostasy{
         }).collect()
     }
 
+    #[tracing::instrument]
     fn shortening_phase(&self, data: &PlanetData) -> Vec<f32> {
         let n = data.cells.position.len();
 
         // tangential unit stress direction per cell
         let dir: Vec<Vec3> = (0..n)
+            .into_par_iter()
             .map(|c| {
                 let up = data.cells.position[c]; // unit sphere -> surface normal
                 let s = data.cells.stress[c];
@@ -106,6 +111,7 @@ impl Isostasy{
     }
 
 
+    #[tracing::instrument]
     fn add_deformation(
         &self,
         data: &PlanetData,
@@ -156,6 +162,7 @@ impl Isostasy{
         }
     }
 
+    #[tracing::instrument]
     fn relax(data: &PlanetData, h: &mut [f32], iterations: u32, rate: f32) {
         if iterations == 0 {
             return;
@@ -182,6 +189,7 @@ impl Isostasy{
     }
 
 
+    #[tracing::instrument]
     fn compute(&self, data: &PlanetData) -> anyhow::Result<Vec<f32>>{
 
         let div = Self::stress_divergence(data);
@@ -201,6 +209,7 @@ impl Isostasy{
         Ok(h)
     }
 
+    #[tracing::instrument]
     pub fn run(&self, data: &mut PlanetData) -> anyhow::Result<()> {
         data.cells.height = self.compute(data)?;
 
