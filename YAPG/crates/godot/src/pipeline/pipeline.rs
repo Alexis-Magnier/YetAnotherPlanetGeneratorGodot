@@ -53,8 +53,6 @@ pub struct PipelineCompilationResult{
     base: Base<RefCounted>
 }
 
-
-
 #[godot_api]
 impl Pipeline{
     fn convert_to_native(&self) -> yapg_core::Pipeline{
@@ -85,7 +83,14 @@ impl Pipeline{
         Gd::from_init_fn(|base| {
             PipelineCompilationResult{
                 base: base,
-                pipeline: None,
+                pipeline: res.as_ref().map_or(
+                    None,
+                            |p| Some(
+                                Gd::from_init_fn(|base|
+                                    CompiledPipeline::from_native(base, &p)
+                                )
+                            )
+                        ),
                 errors: {
                     if res.is_err() {
                         let str = res.unwrap_err().to_string();

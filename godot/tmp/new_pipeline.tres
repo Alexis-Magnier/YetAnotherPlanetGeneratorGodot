@@ -1,0 +1,19 @@
+[gd_resource type="Pipeline" format=3 uid="uid://cev1km16ao4jm"]
+
+[sub_resource type="PipelineConnection" id="PipelineConnection_dd7d3"]
+to_node = 1
+
+[sub_resource type="NodeDescription" id="NodeDescription_7fcex"]
+id = "builtin:points.fibonacci_sphere"
+position = Vector2(660, 40)
+metadata/param_count = 10
+
+[sub_resource type="NodeDescription" id="NodeDescription_nno8f"]
+id = "@expose"
+position = Vector2(980, 40)
+metadata/expose_name = "points"
+
+[resource]
+nodes = Array[NodeDescription]([SubResource("NodeDescription_7fcex"), SubResource("NodeDescription_nno8f")])
+connections = Array[PipelineConnection]([SubResource("PipelineConnection_dd7d3")])
+resource_name = "Test pipeline"

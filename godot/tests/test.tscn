@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://d3pwlawpnkxgn"]
 
+[ext_resource type="Pipeline" uid="uid://cev1km16ao4jm" path="res://tmp/new_pipeline.tres" id="2_eig8f"]
 [ext_resource type="Texture2D" uid="uid://dss0bn6m6bipe" path="res://tests/orogen-evolution-1190551942-10Myr-clouds-year.png" id="7_jenrn"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_hp5yr"]
@@ -33,24 +34,32 @@ albedo_texture = ExtResource("7_jenrn")
 [sub_resource type="SphereMesh" id="SphereMesh_fpijl"]
 material = SubResource("StandardMaterial3D_st07h")
 
-[sub_resource type="PipelineConnection" id="PipelineConnection_yggfj"]
+[sub_resource type="PipelineConnection" id="PipelineConnection_eig8f"]
 to_node = 1
+metadata/from_port_name = "points"
 
-[sub_resource type="NodeDescription" id="NodeDescription_eig8f"]
-id = "builtin:points.fibonacci_sphere"
-position = Vector2(500, -40)
-
-[sub_resource type="NodeDescription" id="NodeDescription_7517i"]
-id = "builtin:points.count"
-position = Vector2(660, 60)
+[sub_resource type="PipelineConnection" id="PipelineConnection_7517i"]
+from_node = 1
+to_node = 2
 
 [sub_resource type="NodeDescription" id="NodeDescription_ry45r"]
-id = "builtin:points.fibonacci_sphere"
-position = Vector2(680, -100)
+id = "@import"
+position = Vector2(-300, 0)
+metadata/dependency = ExtResource("2_eig8f")
 
-[sub_resource type="Pipeline" id="Pipeline_yggfj"]
-nodes = Array[NodeDescription]([SubResource("NodeDescription_eig8f"), SubResource("NodeDescription_7517i"), SubResource("NodeDescription_ry45r")])
-connections = Array[PipelineConnection]([SubResource("PipelineConnection_yggfj")])
+[sub_resource type="NodeDescription" id="NodeDescription_dsb46"]
+id = "builtin:points.count"
+position = Vector2(-80, 0)
+
+[sub_resource type="NodeDescription" id="NodeDescription_uofsi"]
+id = "godot:debug.printuint"
+position = Vector2(120, 0)
+
+[sub_resource type="Pipeline" id="Pipeline_eig8f"]
+nodes = Array[NodeDescription]([SubResource("NodeDescription_ry45r"), SubResource("NodeDescription_dsb46"), SubResource("NodeDescription_uofsi")])
+connections = Array[PipelineConnection]([SubResource("PipelineConnection_eig8f"), SubResource("PipelineConnection_7517i")])
+dependencies = Array[Pipeline]([ExtResource("2_eig8f")])
+resource_name = "New unamed pipeline"
 
 [node name="Test" type="Node3D" unique_id=1471440599]
 
@@ -75,5 +84,8 @@ mesh = SubResource("CapsuleMesh_fpijl")
 transform = Transform3D(30172.863, -88467.445, -47834.184, 0, -49940.555, 92363.09, -100571.36, -26541.514, -14350.948, 2.9838867, -52134.668, 8.962402)
 mesh = SubResource("SphereMesh_fpijl")
 
-[node name="PipelineInstance" type="PipelineInstance" parent="." unique_id=2091499124]
-pipeline = SubResource("Pipeline_yggfj")
+[node name="PipelineInstance" type="PipelineInstance" parent="." unique_id=405475519]
+pipeline = ExtResource("2_eig8f")
+
+[node name="PipelineInstance2" type="PipelineInstance" parent="." unique_id=1261247658]
+pipeline = SubResource("Pipeline_eig8f")

@@ -8,6 +8,8 @@ godot = { workspace = true }
 yapg-core = { workspace = true }
 yapg-builtin = { workspace = true }
 thiserror = "2"
+glam = "0.34.3"
+inventory = "0.3"
 
 [features]
 nothreads = ["godot/experimental-wasm-nothreads"]

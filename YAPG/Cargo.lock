@@ -261,7 +261,9 @@ dependencies = [
 name = "yapg-gd"
 version = "0.1.0"
 dependencies = [
+ "glam 0.34.3",
  "godot",
+ "inventory",
  "thiserror",
  "yapg-builtin",
  "yapg-core",

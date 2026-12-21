@@ -6,6 +6,7 @@ use yapg_builtin::*;
 mod server;
 mod graph;
 mod pipeline;
+mod nodes;
 
 pub use pipeline::*;
 

@@ -7,6 +7,7 @@ pub use graph::{
     ParamDesc,
     PortDesc,
     Values,
+    ParamValue,
     Singleton,
     Array,
     Ctx,
