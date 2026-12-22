@@ -3,17 +3,28 @@
 [sub_resource type="PipelineConnection" id="PipelineConnection_dd7d3"]
 to_node = 1
 
-[sub_resource type="NodeDescription" id="NodeDescription_7fcex"]
+[sub_resource type="PipelineConnection" id="PipelineConnection_7fcex"]
+to_node = 2
+
+[sub_resource type="NodeDescription" id="NodeDescription_nno8f"]
 id = "builtin:points.fibonacci_sphere"
 position = Vector2(660, 40)
 metadata/param_count = 10
+metadata/uid = 1776557958
 
-[sub_resource type="NodeDescription" id="NodeDescription_nno8f"]
+[sub_resource type="NodeDescription" id="NodeDescription_f1dr3"]
 id = "@expose"
 position = Vector2(980, 40)
 metadata/expose_name = "points"
+metadata/uid = 3626833643
+
+[sub_resource type="NodeDescription" id="NodeDescription_2gxey"]
+id = "@expose"
+position = Vector2(980, 120)
+metadata/expose_name = "port"
+metadata/uid = 3447973239
 
 [resource]
-nodes = Array[NodeDescription]([SubResource("NodeDescription_7fcex"), SubResource("NodeDescription_nno8f")])
-connections = Array[PipelineConnection]([SubResource("PipelineConnection_dd7d3")])
+nodes = Array[NodeDescription]([SubResource("NodeDescription_nno8f"), SubResource("NodeDescription_f1dr3"), SubResource("NodeDescription_2gxey")])
+connections = Array[PipelineConnection]([SubResource("PipelineConnection_dd7d3"), SubResource("PipelineConnection_7fcex")])
 resource_name = "Test pipeline"

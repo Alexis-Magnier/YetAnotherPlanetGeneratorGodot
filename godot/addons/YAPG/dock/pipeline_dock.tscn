@@ -1,0 +1,226 @@
+[gd_scene format=3 uid="uid://dbyjrlu3lay3t"]
+
+[ext_resource type="Script" uid="uid://wgphfvp5bb8x" path="res://addons/YAPG/dock/GraphEdit.gd" id="1_fgo7j"]
+[ext_resource type="Script" uid="uid://2257y63ioelx" path="res://addons/YAPG/dock/Dock.gd" id="1_qukoq"]
+[ext_resource type="Script" uid="uid://diioxls4bmrxd" path="res://addons/YAPG/dock/AddNodePopup.gd" id="2_6ltrc"]
+[ext_resource type="Script" uid="uid://n1uedm5l1jht" path="res://addons/YAPG/dock/ParameterEditor.gd" id="2_s0ra7"]
+[ext_resource type="Script" uid="uid://cnc6f83ocr4gb" path="res://addons/YAPG/dock/AddPipelinePage.gd" id="3_3c5pn"]
+[ext_resource type="Script" uid="uid://cnl4crj1awfrj" path="res://addons/YAPG/dock/AddPipeline.gd" id="4_s4gkf"]
+[ext_resource type="Script" uid="uid://b2xvhmgiwwg5u" path="res://addons/YAPG/dock/SelectPipeline.gd" id="5_6ltrc"]
+
+[sub_resource type="GDScript" id="GDScript_bdupp"]
+script/source = "@tool
+extends Label
+
+
+# Called when the node enters the scene tree for the first time.
+func _ready() -> void:
+	pass # Replace with function body.
+
+
+# Called every fraor \"Unamed\"me. 'delta' is the elapsed time since the previous frame.
+func _process(delta: float) -> void:
+	pass
+
+func _set_text(node_name: String) -> void:
+	self.text = \"Editing : %s\" % node_name
+
+func _on_pipeline_dock_new_selection(instance: PipelineInstance, _old: PipelineInstance) -> void:
+	if instance == null || instance.pipeline == null:
+		_set_text(\"None\")
+	else:
+		var name:String = instance.pipeline.resource_name
+		if name.is_empty():
+			name = \"Unamed pipeline\"
+		_set_text(\"pipeline \\\"%s\\\" in %s\" % [name, instance.name])
+"
+
+[node name="PipelineDock" type="EditorDock" unique_id=1345100768]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+title = "Planet Pipeline"
+closable = true
+default_slot = 8
+available_layouts = 6
+script = ExtResource("1_qukoq")
+
+[node name="AddNodePopup" type="PopupMenu" parent="." unique_id=211543966]
+unique_name_in_owner = true
+oversampling_override = 1.0
+size = Vector2i(281, 704)
+keep_title_visible = true
+system_menu_id = 4
+search_bar_enabled = true
+item_count = 4
+item_0/text = "Expose"
+item_0/id = 999999999
+item_1/text = "Import"
+item_1/id = 999999998
+item_2/text = "Debug"
+item_2/id = 2
+item_3/text = "Points"
+item_3/id = 3
+script = ExtResource("2_6ltrc")
+
+[node name="HSplitContainer" type="HSplitContainer" parent="." unique_id=514069630]
+layout_mode = 2
+split_offsets = PackedInt32Array(-141)
+split_offset = -141
+
+[node name="GraphEdit" type="GraphEdit" parent="HSplitContainer" unique_id=1656859945]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+grid_pattern = 1
+right_disconnects = true
+script = ExtResource("1_fgo7j")
+
+[node name="currentPipelineLabel" type="Label" parent="HSplitContainer/GraphEdit" unique_id=1554663346]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -33.0
+offset_bottom = 57.0
+grow_horizontal = 0
+text = "Editing : None"
+script = SubResource("GDScript_bdupp")
+
+[node name="HBoxContainer" type="HBoxContainer" parent="HSplitContainer/GraphEdit" unique_id=427261333]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_top = -40.0
+offset_right = 40.0
+grow_vertical = 0
+
+[node name="Label" type="Label" parent="HSplitContainer/GraphEdit/HBoxContainer" unique_id=625297027]
+layout_mode = 2
+text = "Press 'A' to add node"
+
+[node name="ParametersEditor" type="VBoxContainer" parent="HSplitContainer" unique_id=186852582]
+layout_mode = 2
+script = ExtResource("2_s0ra7")
+
+[node name="HBoxContainer" type="HBoxContainer" parent="HSplitContainer/ParametersEditor" unique_id=690815089]
+layout_mode = 2
+
+[node name="COMPILE" type="Button" parent="HSplitContainer/ParametersEditor/HBoxContainer" unique_id=1582505146]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+text = "Compile"
+
+[node name="CLOSE" type="Button" parent="HSplitContainer/ParametersEditor/HBoxContainer" unique_id=1824700680]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+text = "Close"
+
+[node name="HSeparator" type="HSeparator" parent="HSplitContainer/ParametersEditor" unique_id=292699946]
+layout_mode = 2
+
+[node name="NodeName" type="Label" parent="HSplitContainer/ParametersEditor" unique_id=278213722]
+layout_mode = 2
+text = "Node"
+horizontal_alignment = 1
+
+[node name="Editor" type="GridContainer" parent="HSplitContainer/ParametersEditor" unique_id=1784536970]
+layout_mode = 2
+
+[node name="EditorSpinSlider" type="EditorSpinSlider" parent="HSplitContainer/ParametersEditor/Editor" unique_id=1092110195]
+layout_mode = 2
+size_flags_horizontal = 3
+label = "Point Count"
+editing_integer = true
+deferred_drag_mode = true
+
+[node name="LineEdit" type="LineEdit" parent="HSplitContainer/ParametersEditor/Editor" unique_id=774601130]
+layout_mode = 2
+placeholder_text = "AAA"
+
+[node name="CheckBox" type="CheckBox" parent="HSplitContainer/ParametersEditor/Editor" unique_id=949494940]
+layout_mode = 2
+text = "A"
+
+[node name="AddPipelineModal" type="Control" parent="." unique_id=1026287158]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("3_3c5pn")
+
+[node name="ColorRect" type="ColorRect" parent="AddPipelineModal" unique_id=1410566106]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.23753902, 0.23753917, 0.23753908, 0.42745098)
+
+[node name="AddPipelineInstance" type="Control" parent="AddPipelineModal" unique_id=1434161964]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SelectPipeline" type="Label" parent="AddPipelineModal/AddPipelineInstance" unique_id=1998414929]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -112.0
+offset_top = -14.5
+offset_right = 112.0
+offset_bottom = 14.5
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 4
+text = "Select a PipelineInstance Node"
+
+[node name="AddPipeline" type="VBoxContainer" parent="AddPipelineModal" unique_id=600271350]
+visible = false
+layout_mode = 1
+anchors_preset = 14
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_top = -16.5
+offset_bottom = 16.5
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Add" type="Button" parent="AddPipelineModal/AddPipeline" unique_id=635063896]
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+text = "Add Pipeline to node"
+script = ExtResource("4_s4gkf")
+
+[node name="Select" type="Button" parent="AddPipelineModal/AddPipeline" unique_id=174244982]
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Or select one"
+script = ExtResource("5_6ltrc")
+
+[node name="RELOAD" type="Button" parent="." unique_id=1600141524]
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 8
+text = "Reload dock"
+
+[connection signal="new_selection" from="." to="HSplitContainer/GraphEdit" method="_on_new_selection"]
+[connection signal="new_selection" from="." to="HSplitContainer/GraphEdit/currentPipelineLabel" method="_on_pipeline_dock_new_selection"]
+[connection signal="new_selection" from="." to="AddPipelineModal" method="_on_pipeline_dock_new_selection"]
+[connection signal="new_selection" from="." to="AddPipelineModal/AddPipeline/Add" method="_on_pipeline_dock_new_selection"]
+[connection signal="id_pressed" from="AddNodePopup" to="AddNodePopup" method="_on_id_pressed"]
+[connection signal="pressed" from="HSplitContainer/ParametersEditor/HBoxContainer/CLOSE" to="." method="_on_close_pressed"]
+[connection signal="pressed" from="RELOAD" to="." method="_on_reload_pressed"]

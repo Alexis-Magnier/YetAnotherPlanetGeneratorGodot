@@ -3,7 +3,7 @@ extends EditorPlugin
 
 var pipeline_dock:EditorDock = null
 
-const DOCK_SCENE := "res://addons/YAPG/scenes/pipeline_dock.tscn"
+const DOCK_SCENE := "res://addons/YAPG/dock/pipeline_dock.tscn"
 
 func add_pipeline_dock():
 	var scene: PackedScene = ResourceLoader.load(
@@ -34,7 +34,6 @@ func _has_main_screen():
 
 func _make_visible(visible):
 	pass
-
 
 func _get_plugin_name():
 	return "YAPG"

@@ -35,25 +35,27 @@ albedo_texture = ExtResource("7_jenrn")
 material = SubResource("StandardMaterial3D_st07h")
 
 [sub_resource type="PipelineConnection" id="PipelineConnection_eig8f"]
-to_node = 1
-metadata/from_port_name = "points"
-
-[sub_resource type="PipelineConnection" id="PipelineConnection_7517i"]
 from_node = 1
 to_node = 2
 
+[sub_resource type="PipelineConnection" id="PipelineConnection_7517i"]
+to_node = 1
+
 [sub_resource type="NodeDescription" id="NodeDescription_ry45r"]
 id = "@import"
-position = Vector2(-300, 0)
-metadata/dependency = ExtResource("2_eig8f")
+position = Vector2(-460, 0)
+metadata/import_name = "port"
+metadata/uid = 3523612423
 
 [sub_resource type="NodeDescription" id="NodeDescription_dsb46"]
 id = "builtin:points.count"
 position = Vector2(-80, 0)
+metadata/uid = 3936518452
 
 [sub_resource type="NodeDescription" id="NodeDescription_uofsi"]
 id = "godot:debug.printuint"
-position = Vector2(120, 0)
+position = Vector2(140, 0)
+metadata/uid = 3187295957
 
 [sub_resource type="Pipeline" id="Pipeline_eig8f"]
 nodes = Array[NodeDescription]([SubResource("NodeDescription_ry45r"), SubResource("NodeDescription_dsb46"), SubResource("NodeDescription_uofsi")])
@@ -86,6 +88,17 @@ mesh = SubResource("SphereMesh_fpijl")
 
 [node name="PipelineInstance" type="PipelineInstance" parent="." unique_id=405475519]
 pipeline = ExtResource("2_eig8f")
+parameters = {
+1776557958: {
+"count": 50
+}
+}
 
 [node name="PipelineInstance2" type="PipelineInstance" parent="." unique_id=1261247658]
 pipeline = SubResource("Pipeline_eig8f")
+imports = {
+3523612423: {
+"port": "points",
+"source": NodePath("../PipelineInstance")
+}
+}
